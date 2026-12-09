@@ -1,0 +1,1444 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>가계부 (Personal Ledger) — Android Material 3 UI</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        ledger: {
+                            forest: '#1E713D',
+                            forestDark: '#15562E',
+                            sage: '#D8EBD8',
+                            sageSoft: '#EBF5EB',
+                            surface: '#F7FAF7',
+                            card: '#FFFFFF',
+                            ink: '#171D19',
+                            muted: '#5C6860',
+                            line: '#DCE4DE',
+                            danger: '#B93829',
+                            dangerSoft: '#FDECE9',
+                            warn: '#9A6700',
+                            warnSoft: '#FFF4D6'
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Noto Sans KR', 'Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+                        mono: ['Fira Code', 'monospace']
+                    }
+                }
+            }
+        }
+    </script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@500;600&family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', 'Inter', sans-serif;
+            background: radial-gradient(circle at 50% 15%, #E7F2E8 0%, #CFDCD1 55%, #BCCAC0 100%);
+            color: #171D19;
+        }
+        /* Hide scrollbar cleanly inside mobile viewport while allowing scroll */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        .m3-tap {
+            transition: transform 0.12s cubic-bezier(0.2, 0, 0, 1), background-color 0.18s ease, border-color 0.18s ease;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .m3-tap:active {
+            transform: scale(0.97);
+        }
+        .phone-bezel {
+            box-shadow:
+                0 0 0 2px #2E3631,
+                0 0 0 11px #141816,
+                0 0 0 13px #3C4640,
+                0 32px 70px -18px rgba(15, 35, 22, 0.45);
+        }
+        @keyframes fadeSlideIn {
+            from {
+                opacity: 0;
+                transform: translateY(6px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        .screen-enter {
+            animation: fadeSlideIn 0.2s cubic-bezier(0.2, 0, 0, 1) forwards;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center py-4 px-3 sm:px-6">
+
+    <!-- Quick Screen Switcher Bar Outside Phone Frame -->
+    <nav aria-label="8개 화면 빠른 이동" class="w-full max-w-[920px] mb-4 bg-white/85 backdrop-blur-md border border-ledger-line rounded-2xl p-2 shadow-sm">
+        <div class="flex items-center justify-between px-2 pb-1.5 mb-1.5 border-b border-ledger-line/60">
+            <span class="text-xs font-bold text-ledger-forest flex items-center gap-1.5">
+                <i class="fa-solid fa-mobile-screen-button"></i>
+                화면 바로가기 (8 Screens)
+            </span>
+            <span class="text-[11px] text-ledger-muted hidden sm:inline">
+                앱 내부 버튼과 하단 탭으로도 자유롭게 이동할 수 있습니다
+            </span>
+        </div>
+        <div id="external-screen-switcher" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+            <button type="button" data-screen-btn="add" onclick="navigateTo('add')" class="ext-pill shrink-0 px-3 py-1.5 rounded-full text-xs font-medium border transition-all">1. 거래 추가</button>
+            <button type="button" data-screen-btn="list" onclick="navigateTo('list')" class="ext-pill shrink-0 px-3 py-1.5 rounded-full text-xs font-medium border transition-all">2. 거래내역</button>
+            <button type="button" data-screen-btn="search" onclick="navigateTo('search')" class="ext-pill shrink-0 px-3 py-1.5 rounded-full text-xs font-medium border transition-all">3. 거래 검색</button>
+            <button type="button" data-screen-btn="stats" onclick="navigateTo('stats')" class="ext-pill shrink-0 px-3 py-1.5 rounded-full text-xs font-medium border transition-all">4. 월별 요약</button>
+            <button type="button" data-screen-btn="budget" onclick="navigateTo('budget')" class="ext-pill shrink-0 px-3 py-1.5 rounded-full text-xs font-medium border transition-all">5. 예산</button>
+            <button type="button" data-screen-btn="categories" onclick="navigateTo('categories')" class="ext-pill shrink-0 px-3 py-1.5 rounded-full text-xs font-medium border transition-all">6. 카테고리 관리</button>
+            <button type="button" data-screen-btn="edit" onclick="openEditScreen(2)" class="ext-pill shrink-0 px-3 py-1.5 rounded-full text-xs font-medium border transition-all">7. 거래 수정·삭제</button>
+            <button type="button" data-screen-btn="io" onclick="navigateTo('io')" class="ext-pill shrink-0 px-3 py-1.5 rounded-full text-xs font-medium border transition-all">8. 가져오기·내보내기</button>
+        </div>
+    </nav>
+
+    <!-- Android Smartphone Device Mockup -->
+    <div class="phone-bezel relative w-full max-w-[400px] h-[820px] max-h-[86vh] bg-ledger-surface rounded-[44px] overflow-hidden flex flex-col justify-between">
+
+        <!-- Android Status Bar + Punch-Hole Camera -->
+        <div class="h-8 px-6 pt-1.5 flex items-center justify-between text-[11px] font-semibold text-ledger-ink select-none shrink-0 bg-ledger-surface z-30">
+            <span id="status-clock">09:03</span>
+            <div class="w-3.5 h-3.5 rounded-full bg-ledger-ink flex items-center justify-center shadow-inner">
+                <div class="w-1.5 h-1.5 rounded-full bg-emerald-950"></div>
+            </div>
+            <div class="flex items-center space-x-1.5 text-[10px]">
+                <i class="fa-solid fa-signal"></i>
+                <i class="fa-solid fa-wifi"></i>
+                <span class="font-mono">96%</span>
+                <i class="fa-solid fa-battery-three-quarters text-ledger-forest text-xs"></i>
+            </div>
+        </div>
+
+        <!-- Dynamic Active Screen Container -->
+        <div id="app-viewport" class="flex-1 flex flex-col overflow-hidden relative bg-ledger-surface">
+            <!-- Rendered dynamically via JavaScript -->
+        </div>
+
+        <!-- Bottom Navigation Bar (Shown on main tabs: list, stats, budget, categories) -->
+        <div id="bottom-nav-wrapper" class="shrink-0 bg-white border-t border-ledger-line/80 z-20">
+            <div class="grid grid-cols-4 pt-1.5 pb-1 px-2">
+                <button type="button" onclick="navigateTo('list')" class="m3-tap flex flex-col items-center justify-center py-1 gap-1" data-nav="list">
+                    <span class="nav-pill w-14 h-7 rounded-full flex items-center justify-center transition-colors">
+                        <i class="fa-solid fa-bars-staggered text-sm"></i>
+                    </span>
+                    <span class="nav-label text-[11px] font-medium">내역</span>
+                </button>
+                <button type="button" onclick="navigateTo('stats')" class="m3-tap flex flex-col items-center justify-center py-1 gap-1" data-nav="stats">
+                    <span class="nav-pill w-14 h-7 rounded-full flex items-center justify-center transition-colors">
+                        <i class="fa-solid fa-chart-simple text-sm"></i>
+                    </span>
+                    <span class="nav-label text-[11px] font-medium">통계</span>
+                </button>
+                <button type="button" onclick="navigateTo('budget')" class="m3-tap flex flex-col items-center justify-center py-1 gap-1" data-nav="budget">
+                    <span class="nav-pill w-14 h-7 rounded-full flex items-center justify-center transition-colors">
+                        <i class="fa-solid fa-chart-pie text-sm"></i>
+                    </span>
+                    <span class="nav-label text-[11px] font-medium">예산</span>
+                </button>
+                <button type="button" onclick="navigateTo('categories')" class="m3-tap flex flex-col items-center justify-center py-1 gap-1" data-nav="categories">
+                    <span class="nav-pill w-14 h-7 rounded-full flex items-center justify-center transition-colors">
+                        <i class="fa-solid fa-tag text-sm"></i>
+                    </span>
+                    <span class="nav-label text-[11px] font-medium">카테고리</span>
+                </button>
+            </div>
+            <!-- Android Gesture Bar -->
+            <div class="h-5 flex items-center justify-center">
+                <div class="w-28 h-1 rounded-full bg-ledger-ink/30"></div>
+            </div>
+        </div>
+
+        <!-- Reassign Category Modal when deleting an in-use category (Screen 6) -->
+        <div id="reassign-modal" class="hidden absolute inset-0 bg-black/45 backdrop-blur-[1px] z-50 flex items-center justify-center p-5">
+            <div class="bg-white rounded-3xl p-5 w-full shadow-xl border border-ledger-line">
+                <h3 class="text-base font-bold text-ledger-ink mb-1">사용 중인 카테고리 삭제</h3>
+                <p id="reassign-desc" class="text-xs text-ledger-muted mb-4 leading-relaxed"></p>
+                <label class="block text-xs font-semibold text-ledger-ink mb-1.5">거래를 옮길 카테고리</label>
+                <select id="reassign-target-select" class="w-full rounded-2xl border border-ledger-line bg-ledger-surface px-3.5 py-2.5 text-sm text-ledger-ink focus:outline-none focus:border-ledger-forest mb-4"></select>
+                <div class="flex justify-end gap-2">
+                    <button type="button" onclick="closeReassignModal()" class="m3-tap px-4 py-2 rounded-full text-xs font-semibold text-ledger-muted hover:bg-ledger-surface">취소</button>
+                    <button type="button" onclick="confirmReassignAndDelete()" class="m3-tap px-4 py-2 rounded-full text-xs font-semibold bg-ledger-forest text-white">이동 후 삭제</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Toast Feedback Banner inside Phone Mockup -->
+        <div id="phone-toast" class="pointer-events-none absolute bottom-16 inset-x-4 bg-ledger-ink text-white text-xs font-medium px-4 py-2.5 rounded-2xl shadow-lg z-50 opacity-0 translate-y-3 transition-all duration-200 flex items-center justify-between">
+            <span id="phone-toast-text">완료되었습니다.</span>
+            <span class="text-emerald-300 font-bold ml-2">OK</span>
+        </div>
+    </div>
+
+    <script>
+        // =====================================================================
+        // 1. Application State (Seeded to match all 8 reference screenshots)
+        // =====================================================================
+        const state = {
+            currentScreen: 'list',
+            previousScreen: 'list',
+            editingId: 2,
+            nextId: 6,
+            selectedMonth: '2026-12',
+            categories: ['식비', '교통', '쇼핑', '문화', '용돈', '급여', '기타'],
+            budgets: {
+                '2026-12': 300000,
+                '2026-11': 250000,
+                '2026-10': 200000
+            },
+            historicalExpenses: {
+                '2026-11': 268000,
+                '2026-10': 150000
+            },
+            transactions: [
+                { id: 1, date: '2026-12-09', type: 'expense', category: '식비', amount: 8500, memo: '점심 김치찌개', tags: '#점심 #학교' },
+                { id: 2, date: '2026-12-09', type: 'expense', category: '교통', amount: 1400, memo: '버스', tags: '' },
+                { id: 3, date: '2026-12-08', type: 'expense', category: '쇼핑', amount: 260000, memo: '겨울 패딩', tags: '' },
+                { id: 4, date: '2026-12-05', type: 'expense', category: '문화', amount: 15000, memo: '영화', tags: '' },
+                { id: 5, date: '2026-12-01', type: 'income', category: '용돈', amount: 300000, memo: '12월 용돈', tags: '' }
+            ],
+            // Add screen draft state
+            addForm: {
+                type: 'expense',
+                date: '2026-12-09',
+                category: '식비',
+                amount: '8500',
+                memo: '점심 김치찌개',
+                tags: '#점심 #학교'
+            },
+            // Search screen filter state
+            searchState: {
+                query: '',
+                period: '12.01 - 12.09',
+                typeFilter: 'expense', // 'all' | 'expense' | 'income'
+                categoryFilter: 'all',
+                tagFilter: 'all'
+            },
+            // Import/Export screen state
+            ioState: {
+                exportScope: 'month', // 'month' | 'all' | 'custom'
+                exportFilename: 'ledger-2026-12.csv',
+                exportStatus: '5건을 내보냈어요 · ledger-2026-12.csv',
+                importFileName: 'backup-2026-11.csv',
+                dedupMode: '중복 건너뛰기',
+                importReport: {
+                    summary: '총 5행 → 저장 3건 · 중복 1건 · 오류 1건',
+                    detail: '4행: 금액은 1 이상의 정수여야 해요'
+                }
+            },
+            pendingDeleteCategory: null
+        };
+
+        // =====================================================================
+        // 2. Utility & Formatting Helpers
+        // =====================================================================
+        function formatKRW(num) {
+            const n = Number(num) || 0;
+            return n.toLocaleString('ko-KR') + '원';
+        }
+
+        function formatNumberWithCommas(strOrNum) {
+            const digits = String(strOrNum).replace(/[^\d]/g, '');
+            if (!digits) return '';
+            return Number(digits).toLocaleString('ko-KR');
+        }
+
+        function parseDigits(strOrNum) {
+            const digits = String(strOrNum).replace(/[^\d]/g, '');
+            return digits ? parseInt(digits, 10) : 0;
+        }
+
+        function formatKoreanDateHeader(isoDate) {
+            const [y, m, d] = isoDate.split('-').map(Number);
+            const dt = new Date(y, m - 1, d);
+            const weekdays = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
+            return `${m}월 ${d}일 ${weekdays[dt.getDay()]}`;
+        }
+
+        function formatYearMonthKorean(ym) {
+            const [y, m] = ym.split('-').map(Number);
+            return `${y}년 ${m}월`;
+        }
+
+        function shiftMonth(ym, delta) {
+            const [y, m] = ym.split('-').map(Number);
+            const dt = new Date(y, m - 1 + delta, 1);
+            const ny = dt.getFullYear();
+            const nm = String(dt.getMonth() + 1).padStart(2, '0');
+            return `${ny}-${nm}`;
+        }
+
+        function getInitialBadgeText(category) {
+            return (category || '기').trim().charAt(0);
+        }
+
+        function showPhoneToast(msg) {
+            const el = document.getElementById('phone-toast');
+            document.getElementById('phone-toast-text').textContent = msg;
+            el.classList.remove('opacity-0', 'translate-y-3');
+            clearTimeout(showPhoneToast._t);
+            showPhoneToast._t = setTimeout(() => {
+                el.classList.add('opacity-0', 'translate-y-3');
+            }, 2200);
+        }
+
+        function getMonthTotals(ym) {
+            const items = state.transactions.filter(t => t.date.startsWith(ym));
+            const income = items.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0);
+            const expense = items.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
+            const balance = income - expense;
+            return { income, expense, balance, items };
+        }
+
+        function getCategoryUsageCount(catName) {
+            return state.transactions.filter(t => t.category === catName).length;
+        }
+
+        // =====================================================================
+        // 3. Navigation & Screen Rendering Controller
+        // =====================================================================
+        function navigateTo(screenName) {
+            if (screenName !== state.currentScreen) {
+                state.previousScreen = state.currentScreen;
+            }
+            state.currentScreen = screenName;
+            renderApp();
+        }
+
+        function goBack() {
+            const fallback = state.previousScreen && state.previousScreen !== state.currentScreen
+                ? state.previousScreen
+                : 'list';
+            navigateTo(fallback);
+        }
+
+        function openEditScreen(txId) {
+            const exists = state.transactions.some(t => t.id === txId);
+            if (exists) {
+                state.editingId = txId;
+            } else if (state.transactions.length > 0) {
+                state.editingId = state.transactions[0].id;
+            }
+            navigateTo('edit');
+        }
+
+        function updateExternalSwitcher() {
+            document.querySelectorAll('.ext-pill').forEach(btn => {
+                const target = btn.getAttribute('data-screen-btn');
+                const active = target === state.currentScreen;
+                btn.className = active
+                    ? 'ext-pill shrink-0 px-3 py-1.5 rounded-full text-xs font-bold border bg-ledger-forest text-white border-ledger-forest shadow-sm transition-all'
+                    : 'ext-pill shrink-0 px-3 py-1.5 rounded-full text-xs font-medium border bg-white text-ledger-ink border-ledger-line hover:bg-ledger-sageSoft transition-all';
+            });
+        }
+
+        function updateBottomNav() {
+            const mainTabs = ['list', 'stats', 'budget', 'categories'];
+            const wrapper = document.getElementById('bottom-nav-wrapper');
+            const isMainTab = mainTabs.includes(state.currentScreen);
+            wrapper.style.display = isMainTab ? 'block' : 'none';
+
+            if (!isMainTab) return;
+
+            document.querySelectorAll('[data-nav]').forEach(btn => {
+                const tab = btn.getAttribute('data-nav');
+                const pill = btn.querySelector('.nav-pill');
+                const label = btn.querySelector('.nav-label');
+                const active = tab === state.currentScreen;
+
+                pill.className = active
+                    ? 'nav-pill w-14 h-7 rounded-full flex items-center justify-center bg-ledger-sage text-ledger-forest transition-colors'
+                    : 'nav-pill w-14 h-7 rounded-full flex items-center justify-center text-ledger-muted transition-colors';
+
+                label.className = active
+                    ? 'nav-label text-[11px] font-bold text-ledger-forest'
+                    : 'nav-label text-[11px] font-medium text-ledger-muted';
+            });
+        }
+
+        function renderApp() {
+            updateExternalSwitcher();
+            updateBottomNav();
+
+            const viewport = document.getElementById('app-viewport');
+            let html = '';
+
+            switch (state.currentScreen) {
+                case 'add':
+                    html = renderAddTransactionScreen();
+                    break;
+                case 'list':
+                    html = renderTransactionListScreen();
+                    break;
+                case 'search':
+                    html = renderSearchScreen();
+                    break;
+                case 'stats':
+                    html = renderMonthlySummaryScreen();
+                    break;
+                case 'budget':
+                    html = renderBudgetScreen();
+                    break;
+                case 'categories':
+                    html = renderCategoriesScreen();
+                    break;
+                case 'edit':
+                    html = renderEditTransactionScreen();
+                    break;
+                case 'io':
+                    html = renderImportExportScreen();
+                    break;
+                default:
+                    html = renderTransactionListScreen();
+            }
+
+            viewport.innerHTML = `<div class="flex-1 flex flex-col overflow-hidden screen-enter">${html}</div>`;
+        }
+
+        // =====================================================================
+        // Screen 1: 거래 추가 (Add Transaction)
+        // =====================================================================
+        function renderAddTransactionScreen() {
+            const f = state.addForm;
+            const chipCategories = state.categories.filter(c => ['식비', '교통', '쇼핑', '문화', '기타'].includes(c));
+            const extraCats = state.categories.filter(c => !['식비', '교통', '쇼핑', '문화', '기타'].includes(c));
+            const displayCats = [...chipCategories, ...extraCats];
+
+            return `
+                <!-- Top App Bar -->
+                <header class="px-4 py-3 bg-ledger-surface flex items-center gap-3 shrink-0">
+                    <button type="button" onclick="navigateTo('list')" aria-label="뒤로 가기" class="m3-tap w-9 h-9 rounded-full hover:bg-ledger-sageSoft flex items-center justify-center text-ledger-ink">
+                        <i class="fa-solid fa-chevron-left text-sm"></i>
+                    </button>
+                    <h1 class="text-lg font-bold text-ledger-ink tracking-tight">1. 거래 추가</h1>
+                </header>
+
+                <!-- Scrollable Form Body -->
+                <div class="flex-1 overflow-y-auto no-scrollbar px-4 pb-6 space-y-4">
+                    <!-- 수입 / 지출 Pill Toggle -->
+                    <div class="grid grid-cols-2 rounded-full border border-ledger-line bg-white p-1 overflow-hidden">
+                        <button type="button" onclick="setAddType('income')" class="m3-tap py-2.5 rounded-full text-sm font-bold transition-colors ${f.type === 'income' ? 'bg-ledger-sage text-ledger-forest' : 'text-ledger-ink hover:bg-ledger-surface'}">
+                            수입
+                        </button>
+                        <button type="button" onclick="setAddType('expense')" class="m3-tap py-2.5 rounded-full text-sm font-bold transition-colors ${f.type === 'expense' ? 'bg-ledger-sage text-ledger-forest' : 'text-ledger-ink hover:bg-ledger-surface'}">
+                            지출
+                        </button>
+                    </div>
+
+                    <!-- 날짜 -->
+                    <div>
+                        <label class="block text-xs font-medium text-ledger-muted mb-1.5">날짜</label>
+                        <div class="relative flex items-center bg-white border border-ledger-line rounded-2xl px-4 py-3 focus-within:border-ledger-forest">
+                            <input type="date" id="add-date" value="${f.date}" onchange="state.addForm.date = this.value" class="w-full bg-transparent text-sm font-medium text-ledger-ink focus:outline-none">
+                            <i class="fa-regular fa-calendar text-ledger-ink text-base pointer-events-none ml-2"></i>
+                        </div>
+                    </div>
+
+                    <!-- 카테고리 Chips -->
+                    <div>
+                        <label class="block text-xs font-medium text-ledger-muted mb-1.5">카테고리</label>
+                        <div class="flex flex-wrap gap-2">
+                            ${displayCats.map(cat => {
+                                const selected = f.category === cat;
+                                return `
+                                    <button type="button" onclick="selectAddCategory('${cat}')" class="m3-tap px-4 py-2 rounded-full text-xs font-semibold border transition-colors ${selected
+                                        ? 'bg-ledger-sageSoft text-ledger-forest border-ledger-forest'
+                                        : 'bg-white text-ledger-ink border-ledger-line hover:bg-ledger-sageSoft/50'}">
+                                        ${cat}
+                                    </button>
+                                `;
+                            }).join('')}
+                            <button type="button" onclick="navigateTo('categories')" class="m3-tap px-4 py-2 rounded-full text-xs font-medium border border-ledger-line bg-white text-ledger-ink hover:bg-ledger-sageSoft/50">
+                                + 새 카테고리
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 금액 -->
+                    <div>
+                        <label class="block text-xs font-medium text-ledger-muted mb-1.5">금액</label>
+                        <div class="flex items-center justify-between bg-white border border-ledger-line rounded-2xl px-4 py-3.5 focus-within:border-ledger-forest">
+                            <input type="text" inputmode="numeric" id="add-amount" value="${formatNumberWithCommas(f.amount)}"
+                                   oninput="onCommaAmountInput(this, val => state.addForm.amount = val)"
+                                   placeholder="0"
+                                   class="w-full bg-transparent text-2xl font-bold text-ledger-ink focus:outline-none">
+                            <span class="text-sm text-ledger-muted ml-2 shrink-0">원</span>
+                        </div>
+                    </div>
+
+                    <!-- 메모 -->
+                    <div>
+                        <label class="block text-xs font-medium text-ledger-muted mb-1.5">메모</label>
+                        <input type="text" id="add-memo" value="${escapeAttr(f.memo)}"
+                               oninput="state.addForm.memo = this.value"
+                               placeholder="메모를 입력하세요"
+                               class="w-full bg-white border border-ledger-line rounded-2xl px-4 py-3 text-sm text-ledger-ink focus:outline-none focus:border-ledger-forest">
+                    </div>
+
+                    <!-- 태그 -->
+                    <div>
+                        <label class="block text-xs font-medium text-ledger-muted mb-1.5">태그</label>
+                        <input type="text" id="add-tags" value="${escapeAttr(f.tags)}"
+                               oninput="state.addForm.tags = this.value"
+                               placeholder="#태그 입력"
+                               class="w-full bg-white border border-ledger-line rounded-2xl px-4 py-3 text-sm text-ledger-ink focus:outline-none focus:border-ledger-forest">
+                    </div>
+                </div>
+
+                <!-- Sticky Bottom Forest Green Save Button -->
+                <div class="px-4 py-3 bg-ledger-surface shrink-0">
+                    <button type="button" onclick="saveNewTransaction()" class="m3-tap w-full py-3.5 rounded-full bg-ledger-forest hover:bg-ledger-forestDark text-white font-bold text-sm shadow-sm">
+                        저장
+                    </button>
+                </div>
+            `;
+        }
+
+        function setAddType(t) {
+            state.addForm.type = t;
+            renderApp();
+        }
+
+        function selectAddCategory(cat) {
+            state.addForm.category = cat;
+            renderApp();
+        }
+
+        function onCommaAmountInput(inputEl, setter) {
+            const raw = parseDigits(inputEl.value);
+            setter(raw ? String(raw) : '');
+            inputEl.value = raw ? raw.toLocaleString('ko-KR') : '';
+        }
+
+        function saveNewTransaction() {
+            const f = state.addForm;
+            const amountNum = parseDigits(f.amount);
+            if (!amountNum || amountNum < 1) {
+                showPhoneToast('1원 이상의 금액을 입력해주세요.');
+                return;
+            }
+            const memoVal = (f.memo || '').trim() || f.category;
+            const newTx = {
+                id: state.nextId++,
+                date: f.date || '2026-12-09',
+                type: f.type,
+                category: f.category || '기타',
+                amount: amountNum,
+                memo: memoVal,
+                tags: (f.tags || '').trim()
+            };
+            state.transactions.unshift(newTx);
+            if (newTx.date.length >= 7) {
+                state.selectedMonth = newTx.date.slice(0, 7);
+            }
+            showPhoneToast('거래가 저장되었습니다.');
+            navigateTo('list');
+        }
+
+        // =====================================================================
+        // Screen 2: 거래내역 (Transaction List)
+        // =====================================================================
+        function renderTransactionListScreen() {
+            const ym = state.selectedMonth || '2026-12';
+            const { income, expense, balance, items } = getMonthTotals(ym);
+
+            // Group transactions by date descending
+            const sorted = [...items].sort((a, b) => b.date.localeCompare(a.date) || a.id - b.id);
+            const grouped = new Map();
+            sorted.forEach(tx => {
+                if (!grouped.has(tx.date)) grouped.set(tx.date, []);
+                grouped.get(tx.date).push(tx);
+            });
+
+            let groupsHtml = '';
+            if (grouped.size === 0) {
+                groupsHtml = `
+                    <div class="bg-white rounded-3xl p-8 text-center border border-ledger-line/60 text-xs text-ledger-muted">
+                        선택한 월(${formatYearMonthKorean(ym)})의 거래내역이 없습니다.
+                    </div>
+                `;
+            } else {
+                grouped.forEach((dayTxList, dateStr) => {
+                    const rowsHtml = dayTxList.map((tx, idx) => {
+                        const isIncome = tx.type === 'income';
+                        const badgeChar = getInitialBadgeText(tx.category);
+                        const subText = tx.tags ? `${tx.category} · ${tx.tags}` : tx.category;
+                        const amountDisplay = isIncome
+                            ? `+${tx.amount.toLocaleString('ko-KR')}원`
+                            : `-${tx.amount.toLocaleString('ko-KR')}원`;
+                        const amountColor = isIncome ? 'text-ledger-forest' : 'text-ledger-danger';
+                        const dividerClass = idx < dayTxList.length - 1 ? 'border-b border-ledger-line/60' : '';
+
+                        return `
+                            <button type="button" onclick="openEditScreen(${tx.id})" class="m3-tap w-full flex items-center justify-between py-3 px-4 text-left hover:bg-ledger-sageSoft/40 ${dividerClass}">
+                                <div class="flex items-center gap-3 min-w-0">
+                                    <span class="w-10 h-10 rounded-full bg-ledger-sage text-ledger-forest font-bold text-sm flex items-center justify-center shrink-0">
+                                        ${badgeChar}
+                                    </span>
+                                    <div class="min-w-0">
+                                        <div class="text-sm font-semibold text-ledger-ink truncate">${escapeHtml(tx.memo)}</div>
+                                        <div class="text-xs text-ledger-muted truncate mt-0.5">${escapeHtml(subText)}</div>
+                                    </div>
+                                </div>
+                                <span class="text-sm font-bold font-mono ${amountColor} ml-2 shrink-0">${amountDisplay}</span>
+                            </button>
+                        `;
+                    }).join('');
+
+                    groupsHtml += `
+                        <div class="space-y-1.5">
+                            <div class="px-1 text-xs font-medium text-ledger-muted">${formatKoreanDateHeader(dateStr)}</div>
+                            <div class="bg-white rounded-3xl border border-ledger-line/50 shadow-[0_1px_2px_rgba(0,0,0,0.02)] overflow-hidden">
+                                ${rowsHtml}
+                            </div>
+                        </div>
+                    `;
+                });
+            }
+
+            return `
+                <!-- Top App Bar -->
+                <header class="px-4 pt-3 pb-2 bg-ledger-surface flex items-center justify-between shrink-0">
+                    <h1 class="text-xl font-bold text-ledger-ink tracking-tight">2. 거래내역</h1>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="navigateTo('search')" aria-label="거래 검색" class="m3-tap w-9 h-9 rounded-full hover:bg-ledger-sageSoft flex items-center justify-center text-ledger-ink">
+                            <i class="fa-solid fa-magnifying-glass text-base"></i>
+                        </button>
+                        <button type="button" onclick="navigateTo('io')" aria-label="가져오기·내보내기" class="m3-tap w-9 h-9 rounded-full bg-ledger-forest text-white font-bold text-xs flex items-center justify-center shadow-xs">
+                            나
+                        </button>
+                    </div>
+                </header>
+
+                <!-- Scrollable Content -->
+                <div class="flex-1 overflow-y-auto no-scrollbar px-4 pt-1 pb-24 space-y-4">
+                    <!-- Monthly Summary Card -->
+                    <div class="bg-white rounded-3xl p-4 border border-ledger-line/50 shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
+                        <div class="text-xs font-medium text-ledger-muted mb-2.5">${formatYearMonthKorean(ym)}</div>
+                        <div class="grid grid-cols-3 text-center divide-x divide-ledger-line/40">
+                            <div>
+                                <div class="text-[11px] text-ledger-muted mb-1">수입</div>
+                                <div class="text-sm font-bold text-ledger-forest font-mono">${formatKRW(income)}</div>
+                            </div>
+                            <div>
+                                <div class="text-[11px] text-ledger-muted mb-1">지출</div>
+                                <div class="text-sm font-bold text-ledger-danger font-mono">${formatKRW(expense)}</div>
+                            </div>
+                            <div>
+                                <div class="text-[11px] text-ledger-muted mb-1">잔액</div>
+                                <div class="text-sm font-bold text-ledger-ink font-mono">${formatKRW(balance)}</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    ${groupsHtml}
+                </div>
+
+                <!-- Floating Action Button (+ 거래 추가) -->
+                <button type="button" onclick="navigateTo('add')" class="m3-tap absolute bottom-4 right-4 bg-ledger-forest hover:bg-ledger-forestDark text-white font-bold text-sm px-5 py-3.5 rounded-2xl shadow-lg flex items-center gap-2 z-20">
+                    <i class="fa-solid fa-plus text-xs"></i>
+                    <span>거래 추가</span>
+                </button>
+            `;
+        }
+
+        // =====================================================================
+        // Screen 3: 거래 검색 (Search Transactions)
+        // =====================================================================
+        function renderSearchScreen() {
+            const s = state.searchState;
+            const q = s.query.trim().toLowerCase();
+
+            const filtered = state.transactions.filter(tx => {
+                if (s.period === '12.01 - 12.09' && !tx.date.startsWith('2026-12')) return false;
+                if (s.typeFilter !== 'all' && tx.type !== s.typeFilter) return false;
+                if (s.categoryFilter !== 'all' && tx.category !== s.categoryFilter) return false;
+                if (s.tagFilter === 'tagged' && !tx.tags) return false;
+                if (q) {
+                    const hay = `${tx.memo} ${tx.category} ${tx.tags}`.toLowerCase();
+                    if (!hay.includes(q)) return false;
+                }
+                return true;
+            }).sort((a, b) => b.date.localeCompare(a.date) || a.id - b.id);
+
+            const totalExpense = filtered.filter(t => t.type === 'expense').reduce((sum, t) => sum + t.amount, 0);
+            const totalIncome = filtered.filter(t => t.type === 'income').reduce((sum, t) => sum + t.amount, 0);
+
+            const typeChipText = s.typeFilter === 'expense' ? '지출' : s.typeFilter === 'income' ? '수입' : '수입·지출 전체';
+            const catChipText = s.categoryFilter === 'all' ? '카테고리 전체' : s.categoryFilter;
+            const tagChipText = s.tagFilter === 'all' ? '태그 전체' : '태그 있음';
+
+            const summaryAmountLabel = s.typeFilter === 'income'
+                ? `수입 ${totalIncome.toLocaleString('ko-KR')}원`
+                : `지출 ${totalExpense.toLocaleString('ko-KR')}원`;
+
+            const listRowsHtml = filtered.length === 0
+                ? `<div class="p-8 text-center text-xs text-ledger-muted">검색 조건에 맞는 거래가 없습니다.</div>`
+                : filtered.map((tx, idx) => {
+                    const isIncome = tx.type === 'income';
+                    const subText = tx.tags ? `${tx.category} · ${tx.tags}` : tx.category;
+                    const divider = idx < filtered.length - 1 ? 'border-b border-ledger-line/60' : '';
+                    return `
+                        <button type="button" onclick="openEditScreen(${tx.id})" class="m3-tap w-full flex items-center justify-between py-3 px-4 text-left hover:bg-ledger-sageSoft/40 ${divider}">
+                            <div class="flex items-center gap-3 min-w-0">
+                                <span class="w-10 h-10 rounded-full bg-ledger-sage text-ledger-forest font-bold text-sm flex items-center justify-center shrink-0">
+                                    ${getInitialBadgeText(tx.category)}
+                                </span>
+                                <div class="min-w-0">
+                                    <div class="text-sm font-semibold text-ledger-ink truncate">${escapeHtml(tx.memo)}</div>
+                                    <div class="text-xs text-ledger-muted truncate mt-0.5">${escapeHtml(subText)}</div>
+                                </div>
+                            </div>
+                            <span class="text-sm font-bold font-mono ${isIncome ? 'text-ledger-forest' : 'text-ledger-danger'} ml-2 shrink-0">
+                                ${isIncome ? '+' : '-'}${tx.amount.toLocaleString('ko-KR')}원
+                            </span>
+                        </button>
+                    `;
+                }).join('');
+
+            return `
+                <!-- Top App Bar -->
+                <header class="px-4 py-3 bg-ledger-surface flex items-center gap-3 shrink-0">
+                    <button type="button" onclick="navigateTo('list')" aria-label="뒤로 가기" class="m3-tap w-9 h-9 rounded-full hover:bg-ledger-sageSoft flex items-center justify-center text-ledger-ink">
+                        <i class="fa-solid fa-chevron-left text-sm"></i>
+                    </button>
+                    <h1 class="text-lg font-bold text-ledger-ink tracking-tight">3. 거래 검색</h1>
+                </header>
+
+                <div class="flex-1 overflow-y-auto no-scrollbar px-4 pb-6 space-y-3.5">
+                    <!-- Search Input -->
+                    <div class="flex items-center gap-2.5 bg-white border border-ledger-line rounded-2xl px-4 py-3 focus-within:border-ledger-forest">
+                        <i class="fa-solid fa-magnifying-glass text-ledger-ink text-sm"></i>
+                        <input type="text" id="search-query-input" value="${escapeAttr(s.query)}"
+                               oninput="updateSearchQuery(this.value)"
+                               placeholder="메모·카테고리 검색"
+                               class="w-full bg-transparent text-sm text-ledger-ink placeholder-ledger-muted focus:outline-none">
+                        ${s.query ? `<button type="button" onclick="updateSearchQuery('')" class="text-xs text-ledger-muted hover:text-ledger-ink"><i class="fa-solid fa-xmark"></i></button>` : ''}
+                    </div>
+
+                    <!-- Filter Chips -->
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" onclick="cycleSearchPeriod()" class="m3-tap px-3.5 py-1.5 rounded-full text-xs font-semibold border bg-ledger-sageSoft text-ledger-forest border-ledger-forest">
+                            ${s.period}
+                        </button>
+                        <button type="button" onclick="cycleSearchType()" class="m3-tap px-3.5 py-1.5 rounded-full text-xs font-semibold border ${s.typeFilter !== 'all' ? 'bg-ledger-sageSoft text-ledger-forest border-ledger-forest' : 'bg-white text-ledger-ink border-ledger-line'}">
+                            ${typeChipText}
+                        </button>
+                        <button type="button" onclick="cycleSearchCategory()" class="m3-tap px-3.5 py-1.5 rounded-full text-xs font-medium border ${s.categoryFilter !== 'all' ? 'bg-ledger-sageSoft text-ledger-forest border-ledger-forest font-semibold' : 'bg-white text-ledger-ink border-ledger-line'}">
+                            ${catChipText}
+                        </button>
+                        <button type="button" onclick="cycleSearchTag()" class="m3-tap px-3.5 py-1.5 rounded-full text-xs font-medium border ${s.tagFilter !== 'all' ? 'bg-ledger-sageSoft text-ledger-forest border-ledger-forest font-semibold' : 'bg-white text-ledger-ink border-ledger-line'}">
+                            ${tagChipText}
+                        </button>
+                    </div>
+
+                    <!-- Result Summary Line -->
+                    <div class="text-xs text-ledger-muted px-0.5">
+                        검색 결과 ${filtered.length}건 · ${summaryAmountLabel} · 최신순
+                    </div>
+
+                    <!-- Filtered Results Card -->
+                    <div class="bg-white rounded-3xl border border-ledger-line/50 shadow-[0_1px_2px_rgba(0,0,0,0.02)] overflow-hidden">
+                        ${listRowsHtml}
+                    </div>
+                </div>
+            `;
+        }
+
+        function updateSearchQuery(val) {
+            state.searchState.query = val;
+            renderApp();
+            const input = document.getElementById('search-query-input');
+            if (input) {
+                input.focus();
+                input.setSelectionRange(input.value.length, input.value.length);
+            }
+        }
+
+        function cycleSearchPeriod() {
+            state.searchState.period = state.searchState.period === '12.01 - 12.09' ? '전체 기간' : '12.01 - 12.09';
+            renderApp();
+        }
+
+        function cycleSearchType() {
+            const order = ['expense', 'income', 'all'];
+            const next = order[(order.indexOf(state.searchState.typeFilter) + 1) % order.length];
+            state.searchState.typeFilter = next;
+            renderApp();
+        }
+
+        function cycleSearchCategory() {
+            const pool = ['all', ...state.categories];
+            const next = pool[(pool.indexOf(state.searchState.categoryFilter) + 1) % pool.length];
+            state.searchState.categoryFilter = next;
+            renderApp();
+        }
+
+        function cycleSearchTag() {
+            state.searchState.tagFilter = state.searchState.tagFilter === 'all' ? 'tagged' : 'all';
+            renderApp();
+        }
+
+        // =====================================================================
+        // Screen 4: 월별 요약 (Monthly Summary / 통계)
+        // =====================================================================
+        function renderMonthlySummaryScreen() {
+            const ym = state.selectedMonth || '2026-12';
+            const { income, expense, balance, items } = getMonthTotals(ym);
+            const budgetAmount = state.budgets[ym] || 300000;
+
+            // Top 3 expense categories by amount
+            const catMap = {};
+            items.filter(t => t.type === 'expense').forEach(t => {
+                catMap[t.category] = (catMap[t.category] || 0) + t.amount;
+            });
+            const top3 = Object.entries(catMap)
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 3);
+
+            const top3Html = top3.length === 0
+                ? `<div class="text-xs text-ledger-muted py-2">지출 내역이 없습니다.</div>`
+                : top3.map(([cat, amt], index) => {
+                    const pct = expense > 0 ? ((amt / expense) * 100).toFixed(1) : '0.0';
+                    const barPct = expense > 0 ? Math.min(100, (amt / expense) * 100) : 0;
+                    return `
+                        <div class="space-y-1.5">
+                            <div class="flex items-center justify-between text-xs">
+                                <span class="font-bold text-ledger-ink">${index + 1}. ${escapeHtml(cat)}</span>
+                                <span class="font-mono"><strong class="font-bold text-ledger-ink">${amt.toLocaleString('ko-KR')}원</strong> <span class="text-ledger-muted">${pct}%</span></span>
+                            </div>
+                            <div class="w-full h-2 rounded-full bg-ledger-sageSoft overflow-hidden">
+                                <div class="h-full rounded-full bg-ledger-forest transition-all duration-300" style="width: ${barPct}%"></div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+            const usagePct = budgetAmount > 0 ? Math.round((expense / budgetAmount) * 100) : 0;
+            const barWidthPct = budgetAmount > 0 ? Math.min(100, (expense / budgetAmount) * 100) : 0;
+            const remaining = budgetAmount - expense;
+            const monthShort = Number(ym.split('-')[1]);
+
+            const bannerHtml = remaining < 0
+                ? `<div class="mt-3 rounded-2xl bg-ledger-dangerSoft px-3.5 py-2.5 text-xs text-ledger-danger">
+                     <strong class="font-bold">경고</strong> 예산을 ${Math.abs(remaining).toLocaleString('ko-KR')}원 초과했어요
+                   </div>`
+                : `<div class="mt-3 rounded-2xl bg-ledger-warnSoft px-3.5 py-2.5 text-xs text-ledger-ink">
+                     <strong class="font-bold text-ledger-warn">주의</strong> 예산의 ${usagePct}%를 사용했어요. 남은 예산 ${remaining.toLocaleString('ko-KR')}원
+                   </div>`;
+
+            return `
+                <!-- Top App Bar -->
+                <header class="px-4 pt-3 pb-2 bg-ledger-surface flex items-center justify-between shrink-0">
+                    <h1 class="text-xl font-bold text-ledger-ink tracking-tight">4. 월별 요약</h1>
+                </header>
+
+                <div class="flex-1 overflow-y-auto no-scrollbar px-4 pb-6 space-y-4">
+                    <!-- Month Switcher -->
+                    <div class="flex items-center justify-center gap-6 py-1">
+                        <button type="button" onclick="changeSelectedMonth(-1)" aria-label="이전 달" class="m3-tap w-8 h-8 rounded-full hover:bg-ledger-sageSoft flex items-center justify-center text-ledger-ink">
+                            <i class="fa-solid fa-chevron-left text-sm"></i>
+                        </button>
+                        <span class="text-base font-bold text-ledger-ink">${formatYearMonthKorean(ym)}</span>
+                        <button type="button" onclick="changeSelectedMonth(1)" aria-label="다음 달" class="m3-tap w-8 h-8 rounded-full hover:bg-ledger-sageSoft flex items-center justify-center text-ledger-ink">
+                            <i class="fa-solid fa-chevron-right text-sm"></i>
+                        </button>
+                    </div>
+
+                    <!-- Balance Summary Card -->
+                    <div class="bg-white rounded-3xl p-4 border border-ledger-line/50 shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
+                        <div class="text-xs text-ledger-muted mb-1">잔액</div>
+                        <div class="text-2xl font-bold text-ledger-ink font-mono mb-3">${formatKRW(balance)}</div>
+                        <div class="flex items-center justify-between text-xs">
+                            <div>
+                                <div class="text-ledger-muted mb-0.5">총수입</div>
+                                <div class="font-bold text-ledger-forest font-mono text-sm">${formatKRW(income)}</div>
+                            </div>
+                            <div class="text-right">
+                                <div class="text-ledger-muted mb-0.5">총지출</div>
+                                <div class="font-bold text-ledger-danger font-mono text-sm">${formatKRW(expense)}</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Category Expense TOP 3 Card -->
+                    <div class="bg-white rounded-3xl p-4 border border-ledger-line/50 shadow-[0_1px_2px_rgba(0,0,0,0.02)] space-y-3">
+                        <h2 class="text-sm font-bold text-ledger-ink">카테고리별 지출 TOP 3</h2>
+                        ${top3Html}
+                    </div>
+
+                    <!-- Monthly Budget Progress Card -->
+                    <div class="bg-white rounded-3xl p-4 border border-ledger-line/50 shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
+                        <div class="flex items-center justify-between mb-2">
+                            <h2 class="text-sm font-bold text-ledger-ink">${monthShort}월 예산</h2>
+                            <span class="text-xs font-mono text-ledger-muted">${budgetAmount.toLocaleString('ko-KR')}원</span>
+                        </div>
+                        <div class="w-full h-2 rounded-full bg-ledger-sageSoft overflow-hidden">
+                            <div class="h-full rounded-full ${remaining < 0 ? 'bg-ledger-danger' : 'bg-ledger-forest'} transition-all duration-300" style="width: ${barWidthPct}%"></div>
+                        </div>
+                        ${bannerHtml}
+                    </div>
+                </div>
+            `;
+        }
+
+        function changeSelectedMonth(delta) {
+            state.selectedMonth = shiftMonth(state.selectedMonth || '2026-12', delta);
+            renderApp();
+        }
+
+        // =====================================================================
+        // Screen 5: 예산 (Budget)
+        // =====================================================================
+        function renderBudgetScreen() {
+            const currentYm = state.selectedMonth || '2026-12';
+            const { expense } = getMonthTotals(currentYm);
+            const budgetVal = state.budgets[currentYm] ?? 300000;
+            const ratePct = budgetVal > 0 ? ((expense / budgetVal) * 100).toFixed(1) : '0.0';
+            const barPct = budgetVal > 0 ? Math.min(100, (expense / budgetVal) * 100) : 0;
+            const remaining = budgetVal - expense;
+
+            const currentBanner = remaining < 0
+                ? `<div class="mt-3 rounded-2xl bg-ledger-dangerSoft px-3.5 py-2.5 text-xs text-ledger-danger">
+                     <strong class="font-bold">경고</strong> 예산을 ${Math.abs(remaining).toLocaleString('ko-KR')}원 초과했어요
+                   </div>`
+                : `<div class="mt-3 rounded-2xl bg-ledger-warnSoft px-3.5 py-2.5 text-xs text-ledger-ink">
+                     <strong class="font-bold text-ledger-warn">주의</strong> 예산의 ${Math.round((expense / Math.max(1, budgetVal)) * 100)}%를 사용했어요. 남은 예산 ${remaining.toLocaleString('ko-KR')}원
+                   </div>`;
+
+            // Past budgets (2026-11, 2026-10)
+            const pastMonths = ['2026-11', '2026-10'];
+            const pastCardsHtml = pastMonths.map(ym => {
+                const bAmt = state.budgets[ym] || 200000;
+                const expAmt = state.historicalExpenses[ym] ?? getMonthTotals(ym).expense;
+                const pct = bAmt > 0 ? ((expAmt / bAmt) * 100).toFixed(1) : '0.0';
+                const widthPct = bAmt > 0 ? Math.min(100, (expAmt / bAmt) * 100) : 0;
+                const overAmt = expAmt - bAmt;
+                const isOver = overAmt > 0;
+
+                return `
+                    <div class="bg-white rounded-3xl p-4 border border-ledger-line/50 shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
+                        <div class="flex items-center justify-between gap-2 mb-2">
+                            <span class="text-sm font-bold text-ledger-ink font-mono">${ym}</span>
+                            <span class="text-xs text-ledger-muted font-mono truncate">예산 ${bAmt.toLocaleString('ko-KR')}원 · 지출 ${expAmt.toLocaleString('ko-KR')}원 · ${pct}%</span>
+                        </div>
+                        <div class="w-full h-2 rounded-full bg-ledger-sageSoft overflow-hidden">
+                            <div class="h-full rounded-full ${isOver ? 'bg-ledger-danger' : 'bg-ledger-forest'}" style="width: ${widthPct}%"></div>
+                        </div>
+                        ${isOver ? `
+                            <div class="mt-3 rounded-2xl bg-ledger-dangerSoft px-3.5 py-2.5 text-xs text-ledger-danger">
+                                <strong class="font-bold">경고</strong> 예산을 ${overAmt.toLocaleString('ko-KR')}원 초과했어요
+                            </div>
+                        ` : ''}
+                    </div>
+                `;
+            }).join('');
+
+            return `
+                <!-- Top App Bar -->
+                <header class="px-4 pt-3 pb-2 bg-ledger-surface flex items-center shrink-0">
+                    <h1 class="text-xl font-bold text-ledger-ink tracking-tight">5. 예산</h1>
+                </header>
+
+                <div class="flex-1 overflow-y-auto no-scrollbar px-4 pb-6 space-y-4">
+                    <!-- Current Month Budget Status Card -->
+                    <div class="bg-white rounded-3xl p-4 border border-ledger-line/50 shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
+                        <div class="text-xs text-ledger-muted mb-1">${formatYearMonthKorean(currentYm)} 예산</div>
+                        <div class="text-2xl font-bold text-ledger-ink font-mono mb-2.5">${formatKRW(budgetVal)}</div>
+                        <div class="w-full h-2 rounded-full bg-ledger-sageSoft overflow-hidden mb-2">
+                            <div class="h-full rounded-full ${remaining < 0 ? 'bg-ledger-danger' : 'bg-ledger-forest'} transition-all duration-300" style="width: ${barPct}%"></div>
+                        </div>
+                        <div class="text-xs text-ledger-muted font-mono">지출 ${expense.toLocaleString('ko-KR')}원 · 사용률 ${ratePct}%</div>
+                        ${currentBanner}
+                    </div>
+
+                    <!-- Budget Setting Card -->
+                    <div class="bg-white rounded-3xl p-4 border border-ledger-line/50 shadow-[0_1px_2px_rgba(0,0,0,0.02)] space-y-3">
+                        <h2 class="text-sm font-bold text-ledger-ink">예산 설정</h2>
+                        <div class="grid grid-cols-12 gap-2">
+                            <input type="text" id="budget-ym-input" value="${escapeAttr(currentYm)}"
+                                   class="col-span-5 rounded-2xl border border-ledger-line bg-white px-3 py-2.5 text-xs font-mono text-ledger-ink focus:outline-none focus:border-ledger-forest">
+                            <div class="col-span-7 flex items-center justify-between rounded-2xl border border-ledger-line bg-white px-3 py-2.5 focus-within:border-ledger-forest">
+                                <input type="text" inputmode="numeric" id="budget-amount-input" value="${budgetVal.toLocaleString('ko-KR')}"
+                                       oninput="onCommaAmountInput(this, () => {})"
+                                       class="w-full bg-transparent text-sm font-bold font-mono text-ledger-ink focus:outline-none">
+                                <span class="text-xs text-ledger-muted ml-1">원</span>
+                            </div>
+                        </div>
+                        <button type="button" onclick="saveBudgetSetting()" class="m3-tap w-full py-3 rounded-full bg-ledger-forest hover:bg-ledger-forestDark text-white font-bold text-sm">
+                            예산 저장
+                        </button>
+                    </div>
+
+                    <!-- Past Budgets Section -->
+                    <div class="space-y-2.5">
+                        <div class="px-0.5 text-xs font-medium text-ledger-muted">지난 예산</div>
+                        ${pastCardsHtml}
+                    </div>
+                </div>
+            `;
+        }
+
+        function saveBudgetSetting() {
+            const ymRaw = (document.getElementById('budget-ym-input')?.value || '').trim();
+            const amtRaw = parseDigits(document.getElementById('budget-amount-input')?.value || '');
+            if (!/^\d{4}-\d{2}$/.test(ymRaw)) {
+                showPhoneToast('YYYY-MM 형식으로 입력해주세요. (예: 2026-12)');
+                return;
+            }
+            if (!amtRaw || amtRaw < 1) {
+                showPhoneToast('1원 이상의 예산을 입력해주세요.');
+                return;
+            }
+            state.budgets[ymRaw] = amtRaw;
+            state.selectedMonth = ymRaw;
+            showPhoneToast(`${ymRaw} 예산이 ${amtRaw.toLocaleString('ko-KR')}원으로 저장되었습니다.`);
+            renderApp();
+        }
+
+        // =====================================================================
+        // Screen 6: 카테고리 관리 (Categories)
+        // =====================================================================
+        function renderCategoriesScreen() {
+            const rowsHtml = state.categories.map((cat, idx) => {
+                const count = getCategoryUsageCount(cat);
+                const subText = count > 0 ? `거래 ${count}건 사용 중` : '사용 중인 거래 없음';
+                const divider = idx < state.categories.length - 1 ? 'border-b border-ledger-line/60' : '';
+
+                return `
+                    <div class="flex items-center justify-between py-3 px-4 ${divider}">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <span class="w-10 h-10 rounded-full bg-ledger-sage text-ledger-forest font-bold text-sm flex items-center justify-center shrink-0">
+                                ${getInitialBadgeText(cat)}
+                            </span>
+                            <div class="min-w-0">
+                                <div class="text-sm font-bold text-ledger-ink truncate">${escapeHtml(cat)}</div>
+                                <div class="text-xs text-ledger-muted mt-0.5">${subText}</div>
+                            </div>
+                        </div>
+                        <button type="button" onclick="handleDeleteCategory('${escapeAttr(cat)}')" aria-label="${escapeAttr(cat)} 삭제" class="m3-tap w-9 h-9 rounded-full hover:bg-ledger-dangerSoft text-ledger-ink hover:text-ledger-danger flex items-center justify-center shrink-0">
+                            <i class="fa-regular fa-trash-can text-sm"></i>
+                        </button>
+                    </div>
+                `;
+            }).join('');
+
+            return `
+                <!-- Top App Bar -->
+                <header class="px-4 pt-3 pb-2 bg-ledger-surface flex items-center shrink-0">
+                    <h1 class="text-xl font-bold text-ledger-ink tracking-tight">6. 카테고리 관리</h1>
+                </header>
+
+                <div class="flex-1 overflow-y-auto no-scrollbar px-4 pb-6 space-y-4">
+                    <!-- Add New Category Row -->
+                    <div class="flex items-center gap-2">
+                        <input type="text" id="new-category-input" placeholder="새 카테고리 이름"
+                               onkeydown="if(event.key==='Enter') addNewCategory()"
+                               class="flex-1 bg-white border border-ledger-line rounded-2xl px-4 py-3 text-sm text-ledger-ink placeholder-ledger-muted focus:outline-none focus:border-ledger-forest">
+                        <button type="button" onclick="addNewCategory()" class="m3-tap px-5 py-3 rounded-full bg-ledger-forest hover:bg-ledger-forestDark text-white font-bold text-sm shrink-0">
+                            추가
+                        </button>
+                    </div>
+
+                    <!-- Category List Card -->
+                    <div class="bg-white rounded-3xl border border-ledger-line/50 shadow-[0_1px_2px_rgba(0,0,0,0.02)] overflow-hidden">
+                        ${rowsHtml}
+                    </div>
+
+                    <!-- Helper Text -->
+                    <p class="text-xs text-ledger-muted px-1">
+                        사용 중인 카테고리는 삭제할 때 거래를 옮길 카테고리를 골라요.
+                    </p>
+                </div>
+            `;
+        }
+
+        function addNewCategory() {
+            const input = document.getElementById('new-category-input');
+            const name = (input?.value || '').trim();
+            if (!name) {
+                showPhoneToast('카테고리 이름을 입력해주세요.');
+                return;
+            }
+            if (state.categories.includes(name)) {
+                showPhoneToast('이미 존재하는 카테고리입니다.');
+                return;
+            }
+            state.categories.push(name);
+            showPhoneToast(`'${name}' 카테고리가 추가되었습니다.`);
+            renderApp();
+        }
+
+        function handleDeleteCategory(catName) {
+            if (state.categories.length <= 1) {
+                showPhoneToast('최소 1개 이상의 카테고리가 필요합니다.');
+                return;
+            }
+            const count = getCategoryUsageCount(catName);
+            if (count > 0) {
+                state.pendingDeleteCategory = catName;
+                const modal = document.getElementById('reassign-modal');
+                const select = document.getElementById('reassign-target-select');
+                document.getElementById('reassign-desc').textContent =
+                    `'${catName}' 카테고리를 사용하는 거래가 ${count}건 있습니다. 삭제 전 이동할 카테고리를 선택하세요.`;
+                select.innerHTML = state.categories
+                    .filter(c => c !== catName)
+                    .map(c => `<option value="${escapeAttr(c)}">${escapeHtml(c)}</option>`)
+                    .join('');
+                modal.classList.remove('hidden');
+            } else {
+                state.categories = state.categories.filter(c => c !== catName);
+                if (state.addForm.category === catName) {
+                    state.addForm.category = state.categories[0] || '기타';
+                }
+                showPhoneToast(`'${catName}' 카테고리가 삭제되었습니다.`);
+                renderApp();
+            }
+        }
+
+        function closeReassignModal() {
+            state.pendingDeleteCategory = null;
+            document.getElementById('reassign-modal').classList.add('hidden');
+        }
+
+        function confirmReassignAndDelete() {
+            const oldCat = state.pendingDeleteCategory;
+            const targetCat = document.getElementById('reassign-target-select')?.value;
+            if (!oldCat || !targetCat) return;
+
+            state.transactions.forEach(tx => {
+                if (tx.category === oldCat) {
+                    tx.category = targetCat;
+                }
+            });
+            state.categories = state.categories.filter(c => c !== oldCat);
+            if (state.addForm.category === oldCat) {
+                state.addForm.category = targetCat;
+            }
+            closeReassignModal();
+            showPhoneToast(`거래를 '${targetCat}'로 옮기고 '${oldCat}'를 삭제했습니다.`);
+            renderApp();
+        }
+
+        // =====================================================================
+        // Screen 7: 거래 수정·삭제 (Edit / Delete Transaction)
+        // =====================================================================
+        function renderEditTransactionScreen() {
+            const tx = state.transactions.find(t => t.id === state.editingId) || state.transactions[0];
+            if (!tx) {
+                return `
+                    <header class="px-4 py-3 bg-ledger-surface flex items-center gap-3 shrink-0">
+                        <button type="button" onclick="navigateTo('list')" class="m3-tap w-9 h-9 rounded-full hover:bg-ledger-sageSoft flex items-center justify-center">
+                            <i class="fa-solid fa-chevron-left text-sm"></i>
+                        </button>
+                        <h1 class="text-lg font-bold text-ledger-ink">7. 거래 수정·삭제</h1>
+                    </header>
+                    <div class="p-6 text-center text-xs text-ledger-muted">표시할 거래가 없습니다.</div>
+                `;
+            }
+
+            const baseChips = ['식비', '교통', '쇼핑', '문화', '기타'];
+            const extra = state.categories.filter(c => !baseChips.includes(c) && c !== tx.category);
+            const chips = [...new Set([...baseChips, tx.category, ...extra])];
+
+            return `
+                <!-- Top App Bar -->
+                <header class="px-4 py-3 bg-ledger-surface flex items-center gap-3 shrink-0">
+                    <button type="button" onclick="navigateTo('list')" aria-label="뒤로 가기" class="m3-tap w-9 h-9 rounded-full hover:bg-ledger-sageSoft flex items-center justify-center text-ledger-ink">
+                        <i class="fa-solid fa-chevron-left text-sm"></i>
+                    </button>
+                    <h1 class="text-lg font-bold text-ledger-ink tracking-tight">7. 거래 수정·삭제</h1>
+                </header>
+
+                <div class="flex-1 overflow-y-auto no-scrollbar px-4 pb-6 space-y-3.5">
+                    <div class="text-xs font-medium text-ledger-muted px-0.5">거래 id ${tx.id}</div>
+
+                    <!-- 날짜 -->
+                    <div>
+                        <label class="block text-xs font-medium text-ledger-muted mb-1.5">날짜</label>
+                        <div class="relative flex items-center bg-white border border-ledger-line rounded-2xl px-4 py-3 focus-within:border-ledger-forest">
+                            <input type="date" id="edit-date" value="${tx.date}" class="w-full bg-transparent text-sm font-medium text-ledger-ink focus:outline-none">
+                            <i class="fa-regular fa-calendar text-ledger-ink text-base pointer-events-none ml-2"></i>
+                        </div>
+                    </div>
+
+                    <!-- 카테고리 -->
+                    <div>
+                        <label class="block text-xs font-medium text-ledger-muted mb-1.5">카테고리</label>
+                        <div class="flex flex-wrap gap-2" id="edit-category-group">
+                            ${chips.map(cat => {
+                                const selected = tx.category === cat;
+                                return `
+                                    <button type="button" data-edit-cat="${escapeAttr(cat)}" onclick="selectEditCategory(${tx.id}, '${escapeAttr(cat)}')" class="m3-tap px-4 py-2 rounded-full text-xs font-semibold border transition-colors ${selected
+                                        ? 'bg-ledger-sageSoft text-ledger-forest border-ledger-forest'
+                                        : 'bg-white text-ledger-ink border-ledger-line hover:bg-ledger-sageSoft/50'}">
+                                        ${escapeHtml(cat)}
+                                    </button>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+
+                    <!-- 금액 -->
+                    <div>
+                        <label class="block text-xs font-medium text-ledger-muted mb-1.5">금액</label>
+                        <div class="flex items-center justify-between bg-white border border-ledger-line rounded-2xl px-4 py-3.5 focus-within:border-ledger-forest">
+                            <input type="text" inputmode="numeric" id="edit-amount" value="${tx.amount.toLocaleString('ko-KR')}"
+                                   oninput="onCommaAmountInput(this, () => {})"
+                                   class="w-full bg-transparent text-2xl font-bold text-ledger-ink focus:outline-none">
+                            <span class="text-sm text-ledger-muted ml-2">원</span>
+                        </div>
+                    </div>
+
+                    <!-- 메모 -->
+                    <div>
+                        <label class="block text-xs font-medium text-ledger-muted mb-1.5">메모</label>
+                        <input type="text" id="edit-memo" value="${escapeAttr(tx.memo)}"
+                               class="w-full bg-white border border-ledger-line rounded-2xl px-4 py-3 text-sm text-ledger-ink focus:outline-none focus:border-ledger-forest">
+                    </div>
+
+                    <!-- 태그 -->
+                    <div>
+                        <label class="block text-xs font-medium text-ledger-muted mb-1.5">태그</label>
+                        <input type="text" id="edit-tags" value="${escapeAttr(tx.tags)}"
+                               class="w-full bg-white border border-ledger-line rounded-2xl px-4 py-3 text-sm text-ledger-ink focus:outline-none focus:border-ledger-forest">
+                    </div>
+                </div>
+
+                <!-- Bottom Action Buttons: 수정 저장 + 삭제 -->
+                <div class="px-4 py-3 bg-ledger-surface space-y-2.5 shrink-0">
+                    <button type="button" onclick="updateExistingTransaction(${tx.id})" class="m3-tap w-full py-3.5 rounded-full bg-ledger-forest hover:bg-ledger-forestDark text-white font-bold text-sm">
+                        수정 저장
+                    </button>
+                    <button type="button" onclick="deleteExistingTransaction(${tx.id})" class="m3-tap w-full py-3 rounded-full bg-white border border-ledger-danger text-ledger-danger font-bold text-sm hover:bg-ledger-dangerSoft/40">
+                        삭제
+                    </button>
+                </div>
+            `;
+        }
+
+        function selectEditCategory(txId, cat) {
+            const tx = state.transactions.find(t => t.id === txId);
+            if (!tx) return;
+            // Preserve typed values before re-rendering
+            tx.date = document.getElementById('edit-date')?.value || tx.date;
+            tx.amount = parseDigits(document.getElementById('edit-amount')?.value) || tx.amount;
+            tx.memo = document.getElementById('edit-memo')?.value ?? tx.memo;
+            tx.tags = document.getElementById('edit-tags')?.value ?? tx.tags;
+            tx.category = cat;
+            renderApp();
+        }
+
+        function updateExistingTransaction(txId) {
+            const tx = state.transactions.find(t => t.id === txId);
+            if (!tx) return;
+
+            const newAmount = parseDigits(document.getElementById('edit-amount')?.value);
+            if (!newAmount || newAmount < 1) {
+                showPhoneToast('1원 이상의 금액을 입력해주세요.');
+                return;
+            }
+            tx.date = document.getElementById('edit-date')?.value || tx.date;
+            tx.amount = newAmount;
+            tx.memo = (document.getElementById('edit-memo')?.value || '').trim() || tx.category;
+            tx.tags = (document.getElementById('edit-tags')?.value || '').trim();
+
+            showPhoneToast(`거래 id ${txId}가 수정되었습니다.`);
+            navigateTo('list');
+        }
+
+        function deleteExistingTransaction(txId) {
+            state.transactions = state.transactions.filter(t => t.id !== txId);
+            showPhoneToast(`거래 id ${txId}가 삭제되었습니다.`);
+            navigateTo('list');
+        }
+
+        // =====================================================================
+        // Screen 8: 가져오기·내보내기 (Import / Export CSV)
+        // =====================================================================
+        function renderImportExportScreen() {
+            const io = state.ioState;
+            const scopes = [
+                { key: 'month', label: '이번 달' },
+                { key: 'all', label: '전체' },
+                { key: 'custom', label: '기간 선택' }
+            ];
+
+            return `
+                <!-- Top App Bar -->
+                <header class="px-4 py-3 bg-ledger-surface flex items-center gap-3 shrink-0">
+                    <button type="button" onclick="navigateTo('list')" aria-label="뒤로 가기" class="m3-tap w-9 h-9 rounded-full hover:bg-ledger-sageSoft flex items-center justify-center text-ledger-ink">
+                        <i class="fa-solid fa-chevron-left text-sm"></i>
+                    </button>
+                    <h1 class="text-lg font-bold text-ledger-ink tracking-tight">8. 가져오기·내보내기</h1>
+                </header>
+
+                <div class="flex-1 overflow-y-auto no-scrollbar px-4 pb-6 space-y-4">
+                    <!-- Export Card -->
+                    <div class="bg-white rounded-3xl p-4 border border-ledger-line/50 shadow-[0_1px_2px_rgba(0,0,0,0.02)] space-y-3">
+                        <h2 class="text-sm font-bold text-ledger-ink">내보내기</h2>
+
+                        <div class="flex flex-wrap gap-2">
+                            ${scopes.map(sc => {
+                                const active = io.exportScope === sc.key;
+                                return `
+                                    <button type="button" onclick="setExportScope('${sc.key}')" class="m3-tap px-4 py-1.5 rounded-full text-xs font-semibold border transition-colors ${active
+                                        ? 'bg-ledger-sageSoft text-ledger-forest border-ledger-forest'
+                                        : 'bg-white text-ledger-ink border-ledger-line'}">
+                                        ${sc.label}
+                                    </button>
+                                `;
+                            }).join('')}
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-medium text-ledger-muted mb-1.5">파일 이름</label>
+                            <input type="text" id="export-filename-input" value="${escapeAttr(io.exportFilename)}"
+                                   oninput="state.ioState.exportFilename = this.value"
+                                   class="w-full bg-white border border-ledger-line rounded-2xl px-4 py-2.5 text-sm font-mono text-ledger-ink focus:outline-none focus:border-ledger-forest">
+                        </div>
+
+                        <button type="button" onclick="triggerCsvExport()" class="m3-tap w-full py-3.5 rounded-full bg-ledger-forest hover:bg-ledger-forestDark text-white font-bold text-sm flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-download text-xs"></i>
+                            <span>CSV로 내보내기</span>
+                        </button>
+
+                        <div id="export-status-text" class="text-xs text-ledger-muted font-mono">
+                            ${escapeHtml(io.exportStatus)}
+                        </div>
+                    </div>
+
+                    <!-- Import Card -->
+                    <div class="bg-white rounded-3xl p-4 border border-ledger-line/50 shadow-[0_1px_2px_rgba(0,0,0,0.02)] space-y-3">
+                        <h2 class="text-sm font-bold text-ledger-ink">가져오기</h2>
+
+                        <!-- Dashed File Dropzone -->
+                        <button type="button" onclick="cycleSampleImportFile()" class="m3-tap w-full py-6 px-4 rounded-2xl border border-dashed border-ledger-forest/70 bg-ledger-sageSoft/25 hover:bg-ledger-sageSoft/40 flex items-center justify-center gap-2.5 text-sm font-semibold text-ledger-forest">
+                            <i class="fa-solid fa-arrow-up-from-bracket text-sm"></i>
+                            <span>${escapeHtml(io.importFileName)}</span>
+                        </button>
+
+                        <div>
+                            <button type="button" onclick="toggleDedupMode()" class="m3-tap px-4 py-1.5 rounded-full text-xs font-semibold border bg-ledger-sageSoft text-ledger-forest border-ledger-forest">
+                                ${escapeHtml(io.dedupMode)}
+                            </button>
+                        </div>
+
+                        <button type="button" onclick="runCsvImportSimulation()" class="m3-tap w-full py-3.5 rounded-full bg-ledger-forest hover:bg-ledger-forestDark text-white font-bold text-sm">
+                            가져오기
+                        </button>
+
+                        <!-- Validation Result Banner -->
+                        <div class="rounded-2xl bg-ledger-dangerSoft px-3.5 py-3 text-xs leading-relaxed text-ledger-danger">
+                            <div class="font-bold">${escapeHtml(io.importReport.summary)}</div>
+                            <div class="mt-0.5">${escapeHtml(io.importReport.detail)}</div>
+                        </div>
+
+                        <div class="text-[11px] text-ledger-muted font-mono pt-0.5">
+                            필요한 열: date, type, category, amount, memo, tags
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function setExportScope(scope) {
+            state.ioState.exportScope = scope;
+            if (scope === 'all') {
+                state.ioState.exportFilename = 'ledger-all.csv';
+            } else if (scope === 'custom') {
+                state.ioState.exportFilename = 'ledger-2026-12-01_2026-12-09.csv';
+            } else {
+                state.ioState.exportFilename = 'ledger-2026-12.csv';
+            }
+            renderApp();
+        }
+
+        function triggerCsvExport() {
+            const fname = (document.getElementById('export-filename-input')?.value || '').trim() || 'ledger-2026-12.csv';
+            state.ioState.exportFilename = fname;
+            const count = state.ioState.exportScope === 'all'
+                ? state.transactions.length
+                : state.transactions.filter(t => t.date.startsWith(state.selectedMonth || '2026-12')).length;
+            state.ioState.exportStatus = `${count}건을 내보냈어요 · ${fname}`;
+            showPhoneToast(`${fname} 내보내기 완료 (${count}건)`);
+            renderApp();
+        }
+
+        function cycleSampleImportFile() {
+            const files = ['backup-2026-11.csv', 'school-ledger-dec.csv', 'family-allowance.csv'];
+            const next = files[(files.indexOf(state.ioState.importFileName) + 1) % files.length];
+            state.ioState.importFileName = next;
+            renderApp();
+        }
+
+        function toggleDedupMode() {
+            state.ioState.dedupMode = state.ioState.dedupMode === '중복 건너뛰기' ? '중복 덮어쓰기' : '중복 건너뛰기';
+            renderApp();
+        }
+
+        function runCsvImportSimulation() {
+            // Adds 1 sample imported row so state visibly reacts while keeping validation banner clear
+            const importedTx = {
+                id: state.nextId++,
+                date: '2026-12-09',
+                type: 'expense',
+                category: '식비',
+                amount: 4500,
+                memo: '아이스 아메리카노 (CSV)',
+                tags: '#카페'
+            };
+            state.transactions.unshift(importedTx);
+            state.ioState.importReport = {
+                summary: '총 5행 → 저장 3건 · 중복 1건 · 오류 1건',
+                detail: '4행: 금액은 1 이상의 정수여야 해요'
+            };
+            showPhoneToast('CSV 가져오기 시뮬레이션 완료 (1건 반영)');
+            renderApp();
+        }
+
+        // =====================================================================
+        // 4. HTML Escaping & Initialization
+        // =====================================================================
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function escapeAttr(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;');
+        }
+
+        function syncClock() {
+            const now = new Date();
+            const hh = String(now.getHours()).padStart(2, '0');
+            const mm = String(now.getMinutes()).padStart(2, '0');
+            document.getElementById('status-clock').textContent = `${hh}:${mm}`;
+        }
+
+        syncClock();
+        setInterval(syncClock, 15000);
+        renderApp();
+    </script>
+</body>
+</html>
