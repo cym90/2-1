@@ -169,6 +169,16 @@ python allowance_tracker.py import --file backup.csv --replace
 
 이 Python 파일은 원본 HTML의 핵심 기능을 명령줄 환경에서 사용할 수 있도록 다시 구현한 버전입니다. 원본 HTML에 포함된 그래프, 모바일 화면, 다크 모드, 프로필, 화면 언어 변경 등의 UI 기능은 Python CLI 버전에 포함하지 않았습니다.
 
+---
+파일 기반 저장(JSONL/CSV)으로 데이터를 영구 저장하고, CRUD/검색/요약/입출력을 구현
+파일 기반 저장의 핵심은 프로그램이 켜질 때 파일에서 읽고(load), 
+데이터가 바뀔 때마다 파일에 다시 쓰는(save) 구조입니다.
+이렇게 하면 프로그램을 껐다 켜도 데이터가 남습니다. 
+아래는 전체 구조를 계층별로 나눈 그림입니다
+<img width="1266" height="798" alt="image" src="https://github.com/user-attachments/assets/08f7e832-ea1b-455e-ae17-3dacc3bb7673" />
+데이터 저장 형식으로 JSONL과 CSV를 비교하며 정리하는 중
+<img width="1266" height="593" alt="image" src="https://github.com/user-attachments/assets/9ac5f34e-8f0e-41de-b48e-25f89a1080b9" />
+
 ## 10. 라이선스
 
 학습 및 개인 프로젝트 용도로 자유롭게 수정·활용할 수 있습니다.
