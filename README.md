@@ -201,6 +201,8 @@ yield 기반 제너레이터로 대용량 파일도 스트리밍 처리하는 �
 
 <img width="1266" height="906" alt="image" src="https://github.com/user-attachments/assets/677f8107-dd5b-4194-879c-a0a79bbf4865" />
 
+<img width="1141" height="548" alt="image" src="https://github.com/user-attachments/assets/d7616114-42c8-435d-98b7-4aa6e5de17f4" />
+
 타입 힌트를 통해 입출력 계약을 명확히 했을 때 얻는 이점을 실제 코드 예
 
 <img width="1266" height="890" alt="image" src="https://github.com/user-attachments/assets/ed82d154-efee-4f6a-9a52-4ed7c09384ef" />
