@@ -206,6 +206,14 @@ yield 기반 제너레이터로 대용량 파일도 스트리밍 처리하는 �
 타입 힌트를 통해 입출력 계약을 명확히 했을 때 얻는 이점을 실제 코드 예
 
 <img width="1266" height="890" alt="image" src="https://github.com/user-attachments/assets/ed82d154-efee-4f6a-9a52-4ed7c09384ef" />
+ledger> 남은 예산 297,000원
+ledger> 2026-11 예산이 아직 없어요
+
+def rewrite(self, transform: Transform) -> None: ...           # 1 계약대로 구현
+amount = parse_amount(input("금액: "))                           # 2 경계에서 str → int
+type_: TxType = "income" if TYPE_KO[label] == "income" else "expense"   # 3 화면 글자 → Literal
+if s.budget is None: return f"{month} 예산이 아직 없어요"          # 4 None 먼저 처리
+return [budget_alert(args[0])]                                  # 5 list[str] 로
 
 ## 10. 라이선스
 
