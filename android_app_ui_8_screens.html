@@ -95,7 +95,7 @@
         </div>
         <div id="external-screen-switcher" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
             <button type="button" data-screen-btn="add" onclick="navigateTo('add')" class="ext-pill shrink-0 px-3 py-1.5 rounded-full text-xs font-medium border transition-all">1. 거래 추가</button>
-            <button type="button" data-screen-btn="list" onclick="navigateTo('list')" class="ext-pill shrink-0 px-3 py-1.5 rounded-full text-xs font-medium border transition-all">2. 거래내역</button>
+            <button type="button" data-screen-btn="list" onclick="navigateTo('list')" class="ext-pill shrink-0 px-3 py-1.5 rounded-full text-xs font-medium border transition-all">2. 거래목록</button>
             <button type="button" data-screen-btn="search" onclick="navigateTo('search')" class="ext-pill shrink-0 px-3 py-1.5 rounded-full text-xs font-medium border transition-all">3. 거래 검색</button>
             <button type="button" data-screen-btn="stats" onclick="navigateTo('stats')" class="ext-pill shrink-0 px-3 py-1.5 rounded-full text-xs font-medium border transition-all">4. 월별 요약</button>
             <button type="button" data-screen-btn="budget" onclick="navigateTo('budget')" class="ext-pill shrink-0 px-3 py-1.5 rounded-full text-xs font-medium border transition-all">5. 예산</button>
@@ -548,7 +548,7 @@
         }
 
         // =====================================================================
-        // Screen 2: 거래내역 (Transaction List)
+        // Screen 2: 거래목록 (Transaction List)
         // =====================================================================
         function renderTransactionListScreen() {
             const ym = state.selectedMonth || '2026-12';
@@ -611,7 +611,7 @@
             return `
                 <!-- Top App Bar -->
                 <header class="px-4 pt-3 pb-2 bg-ledger-surface flex items-center justify-between shrink-0">
-                    <h1 class="text-xl font-bold text-ledger-ink tracking-tight">2. 거래내역</h1>
+                    <h1 class="text-xl font-bold text-ledger-ink tracking-tight">2. 거래목록</h1>
                     <div class="flex items-center gap-2">
                         <button type="button" onclick="navigateTo('search')" aria-label="거래 검색" class="m3-tap w-9 h-9 rounded-full hover:bg-ledger-sageSoft flex items-center justify-center text-ledger-ink">
                             <i class="fa-solid fa-magnifying-glass text-base"></i>
