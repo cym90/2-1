@@ -181,7 +181,7 @@ python allowance_tracker.py import --file backup.csv --replace
 
 
 콘솔 프로그램을 계층으로 나누는 기준은 "이 코드가 무엇을 알아야 하는가"
-
+입니다. 앞에서 만든 책 기록 예제를 네 계층으로 나누면 아래와 같습니다.
 <img width="1266" height="855" alt="image" src="https://github.com/user-attachments/assets/ea3a3bc4-87ea-4946-b269-edc443338357" />
 
 <img width="1266" height="910" alt="image" src="https://github.com/user-attachments/assets/26e784ca-4839-442f-ad4b-68ceea56a4cd" />
