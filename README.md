@@ -179,6 +179,40 @@ python allowance_tracker.py import --file backup.csv --replace
 데이터 저장 형식으로 JSONL과 CSV를 비교하며 정리하는 중
 <img width="1266" height="593" alt="image" src="https://github.com/user-attachments/assets/9ac5f34e-8f0e-41de-b48e-25f89a1080b9" />
 
+
+콘솔 프로그램을 계층으로 나누는 기준은 "이 코드가 무엇을 알아야 하는가"
+
+<img width="1266" height="855" alt="image" src="https://github.com/user-attachments/assets/ea3a3bc4-87ea-4946-b269-edc443338357" />
+
+<img width="1266" height="910" alt="image" src="https://github.com/user-attachments/assets/26e784ca-4839-442f-ad4b-68ceea56a4cd" />
+
+<img width="1266" height="562" alt="image" src="https://github.com/user-attachments/assets/d7e5e28b-3c42-4295-b1c5-78c457363f59" />
+
+모델: 데이터가 어떻게 생겼는지 정한다.
+저장소: 데이터가 어디에 어떻게 저장되는지 숨긴다.
+서비스: 무엇이 허용되는지 정한다.
+CLI: 사람과 말을 주고받는다.
+
+yield 기반 제너레이터로 대용량 파일도 스트리밍 처리하는 이유와 동작 방식
+제너레이터의 장점은 메모리 사용량에서 가장 분명하게 드러납니다.
+두 방식의 계산 결과는 같습니다(평균 2.9966).
+그런데 최대 메모리는 약 4,000배 차이가 났습니다.
+<img width="1138" height="582" alt="image" src="https://github.com/user-attachments/assets/e89deecd-e553-42b6-839a-e6a4a78ad363" />
+
+데코레이터로 공통 관심사(로그/예외/시간 측정) 를 분리한 구조와 이유
+
+<img width="1266" height="661" alt="image" src="https://github.com/user-attachments/assets/bcca08d3-361f-443b-8e82-8fe14c3df209" />
+
+<img width="1266" height="787" alt="image" src="https://github.com/user-attachments/assets/8cc1fc35-0b21-48d5-86a2-114cc41e8b30" />
+들어가는 순서: handle_errors → logged → timed → 본문
+나오는 순서: 본문 → timed → logged → handle_errors
+
+타입 힌트를 통해 입출력 계약을 명확히 했을 때 얻는 이점을 실제 코드 예
+
+<img width="1266" height="759" alt="image" src="https://github.com/user-attachments/assets/921aca04-694f-4dea-9fe4-1e552689d60a" />
+
+<img width="1264" height="607" alt="image" src="https://github.com/user-attachments/assets/87e18c0a-5f2e-43ee-b42b-2b4697fde068" />
+
 ## 10. 라이선스
 
 학습 및 개인 프로젝트 용도로 자유롭게 수정·활용할 수 있습니다.
